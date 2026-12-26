@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Files</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23E5141F'/%3E%3C/svg%3E">
+<style>
+  :root { --red: #E5141F; --line: #d4d4d4; --soft: #555; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: #000; font: 19px/1.6 "Segoe UI", "Nirmala UI", sans-serif; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 100vh; }
+  main { padding: 40px 48px 80px; max-width: 900px; width: 100%; justify-self: center; }
+  aside { border-left: 1px solid var(--line); padding: 40px 24px; font-size: 17px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 20px; }
+  h2 { font-size: 21px; margin: 32px 0 10px; }
+  aside h2:first-child { margin-top: 0; }
+  textarea { width: 100%; font: inherit; font-size: 21px; padding: 14px 16px; border: 2px solid #000;
+             border-radius: 6px; resize: vertical; min-height: 92px; color: #000; background: #fff; }
+  button { font: inherit; font-weight: 600; padding: 9px 20px; border: 2px solid #000; border-radius: 6px;
+           background: #fff; color: #000; cursor: pointer; }
+  button:hover:enabled { background: #f2f2f2; }
+  button.main { background: var(--red); border-color: var(--red); color: #fff; }
+  button.main:hover:enabled { background: #c20f19; border-color: #c20f19; }
+  button:disabled { opacity: .5; cursor: default; }
+  button[aria-pressed=true] { background: #000; color: #fff; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .soft { color: var(--soft); font-size: 17px; }
+  .alert { border-left: 5px solid var(--red); padding: 10px 16px; margin: 0 0 20px; font-weight: 600; }
+  #answer { font-size: 23px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .cite { font-size: 17px; padding: 0 5px; margin: 0 1px; border: 0; color: var(--red); background: none; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 16px 20px; margin: 12px 0; }
+  .card.hit { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+  .card h3 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+  .card h3 span { color: var(--red); }
+  .card pre { font: inherit; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere;
+              margin: 10px 0 0; max-height: 260px; overflow-y: auto; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  li div { color: var(--soft); font-size: 16px; }
+  [hidden] { display: none !important; }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    main { padding: 24px 20px 40px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+  <main>
+    <h1>Ask your files</h1>
+    <p id="problem" class="alert" role="alert" hidden></p>
+    <form id="form">
+      <textarea id="question" maxlength="1000" aria-label="Your question" placeholder="Type your question here" autofocus></textarea>
+      <div class="row">
+        <button id="ask" class="main">Ask</button>
+        <span id="progress" class="soft" role="status"></span>
+      </div>
+    </form>
+    <section id="result" hidden>
+      <h2>Answer</h2>
+      <div id="answer"></div>
+      <div id="after" hidden>
+        <div class="row">
+          <button data-verdict="good" aria-pressed="false">Good answer</button>
+          <button data-verdict="wrong" aria-pressed="false">Wrong answer</button>
+          <span id="saved" class="soft" role="status"></span>
+        </div>
+        <div id="sources"></div>
+      </div>
+    </section>
+  </main>
+  <aside>
+    <h2>Your files</h2>
+    <p id="count" class="soft"></p>
+    <button id="update">Update files</button>
+    <p id="updated" class="soft" role="status"></p>
+    <ul id="files"></ul>
+    <div id="notesBox" hidden>
+      <h2>Could not read</h2>
+      <ul id="notes"></ul>
+    </div>
+    <p id="folder" class="soft" style="overflow-wrap:anywhere"></p>
+  </aside>
+</div>
+<script>
+// Text is always added with textContent, so text from files can never run as code.
+const $ = id => document.getElementById(id);
+const make = (tag, text, cls) => {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+};
+const post = (url, body) => fetch(url, {
+  method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
+const STOPPED = "The program is not running. Double-click start.bat, then reload this page.";
+let answerId = null, timer = null;
+
+function showProblem(text) { $("problem").textContent = text; $("problem").hidden = !text; }
+
+function item(name, detail) {
+  const li = make("li", name);
+  li.append(make("div", detail));
+  return li;
+}
+
+async function loadStatus() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    const pieces = s.files.reduce((sum, f) => sum + f.pieces, 0);
+    const one = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+    showProblem(s.problem || (s.files.length ? "" :
+      "There are no files to search yet. Copy files into the folder, then click Update files."));
+    $("count").textContent = one(s.files.length, "file") + ", " + one(pieces, "piece");
+    $("files").replaceChildren(...s.files.map(f => item(f.name, one(f.pieces, "piece"))));
+    $("notes").replaceChildren(...s.notes.map(n => item(n.name, n.note)));
+    $("notesBox").hidden = !s.notes.length;
+    $("folder").textContent = "Folder: " + s.folder;
+  } catch { showProblem(STOPPED); }
+}
+
+async function updateFiles() {
+  $("update").disabled = true;
+  $("updated").textContent = "Checking your files...";
+  try {
+    const r = await (await post("/api/update")).json();
+    $("updated").textContent = r.error || (r.lines[0] === "No changes." ? "Up to date." : "Updated: " + r.lines.length + " changed.");
+  } catch { $("updated").textContent = "The update did not work."; }
+  $("update").disabled = false;
+  await loadStatus();
+}
+
+function showAnswer(text, sources) {
+  const box = $("answer");
+  if (!sources) { box.textContent = text; return; }
+  box.replaceChildren(...text.split(/(\[\d+\])/).filter(Boolean).map(part => {
+    const n = /^\[(\d+)\]$/.exec(part);
+    if (!n) return document.createTextNode(part);
+    const b = make("button", part, "cite");
+    b.setAttribute("aria-label", "Go to source " + n[1]);
+    b.onclick = () => {
+      document.querySelectorAll(".card").forEach(c => c.classList.toggle("hit", c.id === "s" + n[1]));
+      $("s" + n[1]).scrollIntoView({block: "center"});
+    };
+    return b;
+  }));
+}
+
+function showSources(sources) {
+  const cards = sources.map(s => {
+    const card = make("article", "", "card"), title = make("h3");
+    card.id = "s" + s.n;
+    title.append(make("span", "[" + s.n + "] "), s.file);
+    const where = [s.page && "Page " + s.page, s.heading && "Section: " + s.heading].filter(Boolean).join(" · ");
+    const text = make("pre", s.text);
+    text.tabIndex = 0;
+    card.append(title);
+    if (where) card.append(make("div", where, "soft"));
+    card.append(text);
+    return card;
+  });
+  $("sources").replaceChildren(...(cards.length ? [make("h2", "Sources"), ...cards] : []));
+}
+
+function stage(text) {
+  clearInterval(timer);
+  const start = Date.now();
+  const tick = () => $("progress").textContent = text + " " + Math.round((Date.now() - start) / 1000) + " s";
+  if (text) { tick(); timer = setInterval(tick, 1000); } else $("progress").textContent = "";
+}
+
+function handle(e) {
+  if (e.type === "searching") stage("Searching your files...");
+  if (e.type === "writing") stage("Reading the best pieces and writing...");
+  if (e.type === "text") { $("result").hidden = false; showAnswer(e.text); }
+  if (e.type === "error") { stage(""); showProblem(e.text); }
+  if (e.type === "done") {
+    stage("");
+    answerId = e.id;
+    showAnswer(e.text, e.sources);
+    showSources(e.sources);
+    $("progress").textContent = "Done in " + Math.round(e.seconds) + " seconds." +
+      (e.cut_short ? " The answer was too long, so the end is missing." : "");
+    $("result").hidden = $("after").hidden = false;
+  }
+}
+
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  const question = $("question").value.trim();
+  if (!question || $("ask").disabled) return;
+  $("ask").disabled = true;
+  $("result").hidden = $("after").hidden = true;
+  $("saved").textContent = "";
+  document.querySelectorAll("[data-verdict]").forEach(b => { b.setAttribute("aria-pressed", "false"); b.disabled = false; });
+  showProblem("");
+  let finished = false;
+  try {
+    const reader = (await post("/api/ask", {question})).body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = "";;) {
+      const {value, done} = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop();
+      for (const line of lines) {
+        const e = JSON.parse(line);
+        finished = finished || e.type === "done" || e.type === "error";
+        handle(e);
+      }
+    }
+    if (!finished) throw new Error("stopped early");
+  } catch { stage(""); $("result").hidden = true; showProblem(STOPPED); }
+  $("ask").disabled = false;
+};
+
+$("question").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); }
+};
+
+document.querySelectorAll("[data-verdict]").forEach(button => button.onclick = async () => {
+  try {
+    const r = await post("/api/feedback", {id: answerId, verdict: button.dataset.verdict});
+    if (!r.ok) throw new Error();
+    document.querySelectorAll("[data-verdict]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+    $("saved").textContent = "Saved. Thank you.";
+  } catch { $("saved").textContent = "Could not save."; }
+});
+
+$("update").onclick = updateFiles;
+loadStatus().then(updateFiles);
+</script>
+</body>
+</html>
