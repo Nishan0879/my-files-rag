@@ -1,0 +1,11 @@
+id,type,question,file,text_in_piece,answer_must_have
+1,direct,What time does the shop open?,shop-handbook.md,opens at 10,10
+2,direct,Which day is the shop closed?,shop-handbook.md,closed on Tuesdays,Tuesday
+3,direct,How many days do customers have to return a book?,shop-handbook.md,within 21 days,21
+4,direct,What is the price of BK-2210?,price-list.csv,BK-2210,36
+5,direct,How much does the canvas bag cost?,price-list.csv,Canvas bag,14
+6,reworded,Who should I ask when I want a vacation?,shop-handbook.md,Mira Solberg,Mira
+7,reworded,What do I do in a power cut?,shop-handbook.md,torch in the red box,torch
+8,reworded,कथा वाचन कार्यक्रम कति बजे सुरु हुन्छ?,notice-nepali.txt,११ बजे,11|११
+9,no_answer,What is the shop's phone number?,,,
+10,no_answer,How much does the shop pay in rent?,,,
