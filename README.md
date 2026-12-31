@@ -63,6 +63,13 @@ Copy the `examples` files into an empty `my_files` folder. Then run:
 .venv\Scripts\python tests\run_test.py
 ```
 
+To check only that codes like `AB-123` do not also match look-alikes like `AB-124` or `XY-123`
+(no Ollama needed, about one second):
+
+```
+.venv\Scripts\python tests\test_codes.py
+```
+
 If you use other files or models, write your own `tests/questions.csv` and set `MIN_CLOSENESS` in `config.py` from the results.
 
 ## License

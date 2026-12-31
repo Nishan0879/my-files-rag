@@ -9,3 +9,5 @@ id,type,question,file,text_in_piece,answer_must_have
 8,reworded,कथा वाचन कार्यक्रम कति बजे सुरु हुन्छ?,notice-nepali.txt,११ बजे,11|११
 9,no_answer,What is the shop's phone number?,,,
 10,no_answer,How much does the shop pay in rent?,,,
+11,direct,What is the price of XY-2210?,price-list.csv,XY-2210,58
+12,direct,How much does BK-2211 cost?,price-list.csv,BK-2211,41

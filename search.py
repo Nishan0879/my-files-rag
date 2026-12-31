@@ -13,12 +13,43 @@ me my of on or that the their there these this to was were what when where which
 why will with you your को का की मा र छ हो थियो के कसको ले लाई""".split())
 
 
+# Signs that join the parts of a code like AB-123, BK/2210 or 2026.12.31.
+JOINERS = set("-_./:")
+
+
+def kept(c):
+    """Letters and numbers, and the vowel signs inside Nepali words."""
+    return unicodedata.category(c)[0] in "LN" or unicodedata.category(c) in ("Mn", "Mc")
+
+
+def parts(text):
+    """Split text into its runs of letters and numbers."""
+    return "".join(c if kept(c) else " " for c in text).split()
+
+
+def is_code(chunk):
+    """True for a code like AB-123: letters and numbers joined by - _ . / or :, with a number."""
+    start = next((i for i, c in enumerate(chunk) if kept(c)), len(chunk))
+    end = next((i for i in range(len(chunk), 0, -1) if kept(chunk[i - 1])), 0)
+    inner = chunk[start:end]
+    return (any(unicodedata.category(c) == "Nd" for c in inner)
+            and all(kept(c) or c in JOINERS for c in inner))
+
+
 def word_query(question):
-    """Keep only letters and numbers, so symbols cannot break the search."""
-    kept = "".join(c if unicodedata.category(c)[0] in "LN" or unicodedata.category(c) in ("Mn", "Mc")
-                   else " " for c in question)
-    words = [w for w in kept.split() if w.lower() not in COMMON]
-    return " OR ".join(f'"{w}"' for w in dict.fromkeys(words))
+    """Make the exact-word search. Keep only letters and numbers, so symbols cannot break it.
+
+    A code like AB-123 stays one phrase, "AB 123", so its parts must sit side by side.
+    Then AB-124 and XY-123 do not match.
+    """
+    terms = []
+    for chunk in question.split():
+        runs = parts(chunk)
+        if len(runs) > 1 and is_code(chunk):
+            terms.append(" ".join(runs))
+        else:
+            terms.extend(w for w in runs if w.lower() not in COMMON)
+    return " OR ".join(f'"{t}"' for t in dict.fromkeys(terms))
 
 
 def find(question):
